@@ -33,6 +33,8 @@ private:
     bool isMemory;
     // 複数スレッドを用いた並列計算をするかどうか（デフォルトはtrue）
     bool isParallel;
+    // トリガを表すベクトル（時刻、位置、値)
+    std::vector<std::tuple<double, int, int, double, double>> voltageTriggers; // (time, y, x, V, applyTime(初期値1ns))
 
 public:
     // コンストラクタ：指定した行数・列数でグリッドを初期化
@@ -95,6 +97,12 @@ public:
 
     // ポインタから場所の座標を取得する
     std::pair<int, int> getPositionOf(const std::shared_ptr<Element>& ptr) const;
+
+    // トリガーを追加する
+    void addVoltageTrigger(double triggerTime, int y, int x, double voltage, double applyTime = 1.0);
+
+    // トリガを適用させる
+    void applyVoltageTriggers(double time);
 };
 
 // コンストラクタ：全要素をmake_sharedで初期化
@@ -407,6 +415,27 @@ std::pair<int, int> Grid2D<Element>::getPositionOf(const std::shared_ptr<Element
         }
     }
     throw std::runtime_error("Element pointer not found in grid");
+}
+
+template <typename Element>
+void Grid2D<Element>::addVoltageTrigger(double triggerTime, int y, int x, double voltage, double applyTime) {
+    voltageTriggers.emplace_back(triggerTime, y, x, voltage, applyTime);
+}
+
+template <typename Element>
+void Grid2D<Element>::applyVoltageTriggers(double time)
+{
+    if (voltageTriggers.empty()) {
+        return;
+    }
+
+    for (const auto& [triggerTime, y, x, voltage, applyTime] : voltageTriggers) {
+        if (time >= triggerTime && time < triggerTime + applyTime) {
+
+            auto elem = grid[y][x];
+            elem->setVsum(elem->getSurroundingVsum() + voltage);
+        }
+    }
 }
 
 #endif // GRID_2DIM_HPP

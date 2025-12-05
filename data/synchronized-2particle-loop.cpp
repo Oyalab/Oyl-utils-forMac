@@ -340,6 +340,22 @@ int main()
                 oneway_command_leftA,oneway_command_leftB, 
             });
 
+            // === トリガ設定 ===
+            command_downA.addVoltageTrigger(100, 1, 6, 0.005);//A
+            command_downA.addVoltageTrigger(100, 2, 8, 0.005);//A
+            command_downB.addVoltageTrigger(100, 1, 8, 0.005);//B
+            command_downA.addVoltageTrigger(100, 1, 12, 0.005);//A
+            command_downB.addVoltageTrigger(100, 2, 12, 0.005);//B
+
+            // トリガとしてパルス波を入力
+            for (int y = 0; y < detection_down.numRows(); ++y) {
+                for (int x = 0; x < detection_down.numCols(); ++x) {
+                    for (int interval = 10; interval < endtime; interval += 10){
+                        detection_down.addVoltageTrigger(interval, y, x, -0.0025, 1);
+                    }
+                }
+            }
+
             // === 特定素子の出力設定 ===
             std::vector<std::shared_ptr<BaseElement>> tracked = {
                 command_downA.getElement(3,6), // oA1 A
@@ -371,22 +387,6 @@ int main()
                 command_leftB.getElement(9,12), // oB25 Y
             };
             sim.addTrackedElements(tracked);
-
-            // === トリガ設定 ===
-            sim.addVoltageTrigger(100, &command_downA, 1, 6, 0.002);//A
-            sim.addVoltageTrigger(100, &command_downA, 2, 8, 0.002);//A
-            sim.addVoltageTrigger(100, &command_downB, 1, 8, 0.002);//B
-            sim.addVoltageTrigger(100, &command_downA, 1, 12, 0.002);//A
-            sim.addVoltageTrigger(100, &command_downB, 2, 12, 0.002);//B
-
-            // トリガとしてパルス波を入力
-            for (int y = 0; y < detection_down.numRows(); ++y) {
-                for (int x = 0; x < detection_down.numCols(); ++x) {
-                    for (int interval = 10; interval < endtime; interval += 10){
-                        sim.addVoltageTrigger(interval, &detection_down, y, x, -0.0025, 1);
-                    }
-                }
-            }
 
             // // // gnuplot追跡用
             // std::vector<std::shared_ptr<BaseElement>> tracked_command_down = {
@@ -459,9 +459,9 @@ int main()
 
             // 素子データ全追跡
             std::vector<std::shared_ptr<BaseElement>> track = {
-                command_downA.getElement(1,6),
+                detection_down.getElement(6,8),
             };
-            auto ofsAllData = std::make_shared<std::ofstream>("output/commandDown1-6All.csv");
+            auto ofsAllData = std::make_shared<std::ofstream>("output/detecDown6-8All.csv");
             sim.addSelectedAllDataElements(ofsAllData,track);
             // // 時刻記録
             sim.run();

@@ -25,10 +25,9 @@ constexpr double R_detec = 0.5;
 constexpr double R_small = 0.8;
 constexpr double Rj = 0.0005;
 constexpr double C = 2;
-constexpr double C_detec = 1;
-constexpr double Cj_detec = 12;
+constexpr double C_detec = 2;
 constexpr double dt = 0.1;
-constexpr double endtime = 110;
+constexpr double endtime = 300;
 constexpr double setVth = 0.004;
 
 double cj_leg2 = seo_junction_cj_calc(leg2, C, setVth);
@@ -36,6 +35,9 @@ double cj_leg3 = seo_junction_cj_calc(leg3, C, setVth);
 double cj_leg4 = seo_junction_cj_calc(leg4, C, setVth);
 double cj_leg5 = seo_junction_cj_calc(leg5, C, setVth);
 double cj_leg6 = seo_junction_cj_calc(leg6, C, setVth);
+
+double Cj_detec = cj_leg5;
+
 constexpr int repeat_count = 1;
 constexpr int junction_num_max = 5;
 constexpr double max_pulse_voltage = 0;
@@ -59,7 +61,8 @@ int main()
 
     for(double pulse_voltage = 0; pulse_voltage <= max_pulse_voltage; pulse_voltage+=0.001){
 
-        double Vd_detec = Vd_seo - 0.64 * tunnelV(C,leg5,leg3,cj_leg5,cj_leg3);
+        double Vd_detec = Vd_seo - 0.5 * tunnelV(C,leg5,leg3,cj_leg5,cj_leg3);
+        // double Vd_detec = Vd_seo;
 
         std::vector<std::vector<double>> allResults;
         for(int trial = 0; trial < repeat_count; trial++){
@@ -615,20 +618,10 @@ int main()
 
             // detec
             setMazeBiasWithDirection(detection_down,maze,"down",-Vd_detec);
-            setMazeBiasWithDirection(detection_left,maze,"left",-0);
-            setMazeBiasWithDirection(detection_up,maze,"up",-0);
-            setMazeBiasWithDirection(detection_right,maze,"right",-0);
+            setMazeBiasWithDirection(detection_left,maze,"left",-Vd_detec);
+            setMazeBiasWithDirection(detection_up,maze,"up",-Vd_detec);
+            setMazeBiasWithDirection(detection_right,maze,"right",-Vd_detec);
 
-            // === シミュレーション初期化 ===
-            Sim sim(dt, endtime);
-            sim.addGrid({
-                command_downA, command_downB, command_leftA, command_leftB,command_upA, command_upB,command_rightA, command_rightB,
-                detection_down, detection_left, detection_up, detection_right,
-                oneway_command_downA,oneway_command_downB, oneway_CtoD_downA, oneway_CtoD_downB, oneway_DtoC_downtoleftA,oneway_DtoC_downtoleftB,
-                oneway_command_leftA,oneway_command_leftB, oneway_CtoD_leftA, oneway_CtoD_leftB, oneway_DtoC_lefttoupA,oneway_DtoC_lefttoupB,
-                oneway_command_upA,oneway_command_upB, oneway_CtoD_upA, oneway_CtoD_upB, oneway_DtoC_uptorightA,oneway_DtoC_uptorightB,
-                oneway_command_rightA,oneway_command_rightB, oneway_CtoD_rightA, oneway_CtoD_rightB, oneway_DtoC_righttodownA,oneway_DtoC_righttodownB,
-            });
 
             // === 特定素子の出力設定 ===
             // std::vector<std::shared_ptr<BaseElement>> tracked = {
@@ -662,21 +655,33 @@ int main()
             // };
             // sim.addTrackedElements(tracked);
 
-            // === トリガ設定 ===
-            sim.addVoltageTrigger(100, &command_downA, 1, 8, 0.002);//A
-            sim.addVoltageTrigger(100, &command_downB, 1, 10, 0.002);//B
+            // === シミュレーション初期化 ===
+            // === トリガ設定（トリガを加えてからsimの初期化） ===
+            command_downA.addVoltageTrigger(100, 1, 8, 0.005);//A
+            command_downB.addVoltageTrigger(100, 1, 10, 0.005);//B
 
             // トリガとしてパルス波を入力
             for (int y = 0; y < detection_down.numRows(); ++y) {
                 for (int x = 0; x < detection_down.numCols(); ++x) {
                     for (int interval = 10; interval < endtime; interval += 10){
-                        sim.addVoltageTrigger(interval, &detection_down, y, x, -0.0025, 1);
-                        sim.addVoltageTrigger(interval, &detection_left, y, x, -0.0025, 1);
-                        sim.addVoltageTrigger(interval, &detection_up, y, x, -0.0025, 1);
-                        sim.addVoltageTrigger(interval, &detection_right, y, x, -0.0025, 1);
+                        detection_down.addVoltageTrigger(interval, y, x, -0.004, 1);
+                        detection_left.addVoltageTrigger(interval, y, x, -0.004, 1);
+                        detection_up.addVoltageTrigger(interval, y, x, -0.004, 1);
+                        detection_right.addVoltageTrigger(interval, y, x, -0.004, 1);
                     }
                 }
             }
+            Sim sim(dt, endtime);
+            sim.addGrid({
+                command_downA, command_downB, command_leftA, command_leftB,command_upA, command_upB,command_rightA, command_rightB,
+                detection_down, detection_left, detection_up, detection_right,
+                oneway_command_downA,oneway_command_downB, oneway_CtoD_downA, oneway_CtoD_downB, oneway_DtoC_downtoleftA,oneway_DtoC_downtoleftB,
+                oneway_command_leftA,oneway_command_leftB, oneway_CtoD_leftA, oneway_CtoD_leftB, oneway_DtoC_lefttoupA,oneway_DtoC_lefttoupB,
+                oneway_command_upA,oneway_command_upB, oneway_CtoD_upA, oneway_CtoD_upB, oneway_DtoC_uptorightA,oneway_DtoC_uptorightB,
+                oneway_command_rightA,oneway_command_rightB, oneway_CtoD_rightA, oneway_CtoD_rightB, oneway_DtoC_righttodownA,oneway_DtoC_righttodownB,
+            });
+
+
 
             // gnuplot追跡用
             std::vector<std::shared_ptr<BaseElement>> trackElements = {
@@ -686,14 +691,14 @@ int main()
                 command_downB.getElement(4,10),
                 detection_down.getElement(4,8), // xAB10 J
                 detection_down.getElement(4,10), // oA11 K
-                command_leftA.getElement(4,8),
-                command_leftB.getElement(4,8),
-                command_leftA.getElement(4,10),
-                command_leftB.getElement(4,10),
+                command_downA.getElement(4,8),
+                command_downB.getElement(4,8),
+                command_downA.getElement(4,10),
+                command_downB.getElement(4,10),
             };
 
             std::vector<std::shared_ptr<BaseElement>> track = {
-                command_downA.getElement(1,8),
+                detection_down.getElement(4,8),
             };
             // std::vector<std::shared_ptr<BaseElement>> tracked_detec = {
             //     detection_down.getElement(2,6), // xAB10 J
@@ -760,7 +765,7 @@ int main()
             // auto ofsdE = std::make_shared<std::ofstream>("output/dEcheccker.csv");
             // sim.addSelecteddEElements(ofsdE, {oneway_DtoC_downtoleftA.getElement(6,8)->getInternalElement(0),oneway_DtoC_downtoleftB.getElement(6,8)->getInternalElement(0)});
             // 素子データ全追跡
-            auto ofsAllData = std::make_shared<std::ofstream>("output/commandDown1-8All.csv");
+            auto ofsAllData = std::make_shared<std::ofstream>("output/detecDown1-8All.csv");
             sim.addSelectedAllDataElements(ofsAllData,track);
             // 時刻記録
             sim.run();

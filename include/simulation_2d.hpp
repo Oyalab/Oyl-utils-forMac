@@ -370,7 +370,8 @@ void Simulation2D<Element>::runStep()
             // 接続されている電圧を更新
             grid.updateGridSurVn();
             // トリガの適用
-            applyVoltageTriggers();
+            // applyVoltageTriggers();
+            grid.applyVoltageTriggers(t);
             // 電圧を更新
             grid.updateGridVn();
         }
@@ -462,44 +463,76 @@ void Simulation2D<Element>::applyVoltageTriggers()
 }
 
 template <typename Element>
-void Simulation2D<Element>::generateGnuplotScript(const std::string& dataFilename, const std::vector<std::string>& labels)
-{
-    std::string scriptFilename = dataFilename.substr(0, dataFilename.find_last_of('.')) + "_gnu.txt";
+void Simulation2D<Element>::generateGnuplotScript(
+    const std::string& dataFilename,
+    const std::vector<std::string>& labels
+){
+    // dataFilename: "output/multivn.txt" みたいなのを想定
+    const auto dotPos = dataFilename.find_last_of('.');
+    const std::string basePath = (dotPos == std::string::npos)
+        ? dataFilename
+        : dataFilename.substr(0, dotPos);          // "output/multivn"
+
+    const std::string scriptFilename = basePath + "_gnu.txt"; // "output/multivn_gnu.txt"
     std::ofstream gnuFile(scriptFilename);
     if (!gnuFile.is_open()) {
-        std::cerr << "[ERROR] Failed to create gnuplot script: " << scriptFilename << std::endl;
+        std::cerr << "[ERROR] Failed to create gnuplot script: "
+                  << scriptFilename << std::endl;
         return;
     }
-    // 空のラベルがあるかチェック
+
+    // 空ラベルチェック
     for (size_t i = 0; i < labels.size(); ++i) {
         if (labels[i].empty()) {
-            std::cerr << "[ERROR] Label for index " << i << " is empty. Cannot generate gnuplot script.\n";
+            std::cerr << "[ERROR] Label for index " << i
+                      << " is empty. Cannot generate gnuplot script.\n";
             return;
         }
     }
 
+    // gnuplot から見たデータファイル名（output/ を外す）
     std::string plotFilename = dataFilename;
     const std::string prefix = "output/";
     if (plotFilename.rfind(prefix, 0) == 0) {
         plotFilename = plotFilename.substr(prefix.size());
+        // "output/multivn.txt" -> "multivn.txt"
     }
 
+    // PNG 用のファイル名も同様に "multivn.png" にする
+    std::string pngFilename = plotFilename;
+    const auto dotPos2 = pngFilename.find_last_of('.');
+    if (dotPos2 != std::string::npos) {
+        pngFilename = pngFilename.substr(0, dotPos2); // "multivn"
+    }
+    pngFilename += ".png"; // "multivn.png"
+
+    // ===== ここから gnuplot コマンド =====
     gnuFile << "#unset key\n";
     gnuFile << "#set title 'no'\n";
-    gnuFile << "set terminal qt font \"Arial,10\"\n";
-    gnuFile << "set xl 't[ns]'\n";
-    gnuFile << "set yl 'V[V]'\n";
+
+    // ★ ここを qt → pngcairo に変更 ＋ set output 追加
+    gnuFile << "set terminal pngcairo size 1200,800 enhanced font \"Arial,12\"\n";
+    gnuFile << "set output \"" << pngFilename << "\"\n";
+
+    // xlabel, ylabel
+    gnuFile << "set xlabel 't[ns]'\n";
+    gnuFile << "set ylabel 'V[V]'\n";
     gnuFile << "\n";
 
-    gnuFile << "p ";
+    // plot コマンド
+    gnuFile << "plot ";
     for (size_t i = 0; i < labels.size(); ++i) {
-        gnuFile << "'" << plotFilename << "' u 1:" << (i + 2) << " title '" << labels[i] << "' w steps lw 3";
+        gnuFile << "'" << plotFilename
+                << "' u 1:" << (i + 2)
+                << " title '" << labels[i]
+                << "' w steps lw 3";
         if (i != labels.size() - 1)
             gnuFile << ",\\\n  ";
     }
     gnuFile << "\n";
 
-    std::cout << "[INFO] Gnuplot script generated: " << scriptFilename << std::endl;
+    std::cout << "[INFO] Gnuplot script generated: "
+              << scriptFilename << std::endl;
 }
 
 // 実行中の進捗状況を表示する
